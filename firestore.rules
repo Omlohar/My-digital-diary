@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Validation for Diary Entry
+    function isValidDiaryEntry(data, userId) {
+      return data.userId == userId &&
+        data.pageNum is int &&
+        data.pageNum >= 1 &&
+        data.pageNum <= 1000 &&
+        data.text is string &&
+        data.text.size() <= 50000 &&
+        data.entryDate is string &&
+        data.entryDate.size() <= 30 &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+        (!('mood' in data) || (data.mood is string && data.mood.size() <= 50)) &&
+        (!('weather' in data) || (data.weather is string && data.weather.size() <= 50)) &&
+        (!('color' in data) || (data.color is string && data.color.size() <= 30)) &&
+        (!('textColor' in data) || (data.textColor is string && data.textColor.size() <= 30)) &&
+        (!('isFavorite' in data) || data.isFavorite is bool) &&
+        (!('photos' in data) || (data.photos is list && data.photos.size() <= 4)) &&
+        (!('tags' in data) || (data.tags is list && data.tags.size() <= 20)) &&
+        (!('fontFamily' in data) || (data.fontFamily in ['kalam', 'caveat', 'yatra', 'dancing', 'sans', 'serif'])) &&
+        (!('fontSize' in data) || (data.fontSize in ['sm', 'base', 'lg', 'xl']));
+    }
+
+    // Validation for User Settings
+    function isValidUserSettings(data, userId) {
+      return data.userId == userId &&
+        (!('language' in data) || (data.language in ['hi', 'en'])) &&
+        (!('themeId' in data) || (data.themeId is string && data.themeId.size() <= 50)) &&
+        (!('pageBg' in data) || (data.pageBg is string && data.pageBg.size() <= 30)) &&
+        (!('customTextColor' in data) || (data.customTextColor is string && data.customTextColor.size() <= 30)) &&
+        (!('textColorAuto' in data) || data.textColorAuto is bool) &&
+        (!('fontFamily' in data) || (data.fontFamily in ['kalam', 'caveat', 'yatra', 'dancing', 'sans', 'serif'])) &&
+        (!('fontSize' in data) || (data.fontSize in ['sm', 'base', 'lg', 'xl'])) &&
+        (!('lineStyle' in data) || (data.lineStyle in ['blank', 'ruled', 'grid', 'dots'])) &&
+        (!('soundEnabled' in data) || data.soundEnabled is bool);
+    }
+
+    // User Diary Page Entries
+    match /users/{userId}/entries/{entryId} {
+      allow get: if isOwner(userId) && isValidId(entryId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(entryId) && isValidDiaryEntry(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(entryId) && isValidDiaryEntry(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isOwner(userId) && isValidId(entryId);
+    }
+
+    // User Global Settings
+    match /users/{userId}/settings/config {
+      allow get: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidUserSettings(incoming(), userId);
+      allow delete: if isOwner(userId);
+    }
+  }
+}

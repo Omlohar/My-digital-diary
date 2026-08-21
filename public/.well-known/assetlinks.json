@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.digitaldiary.app",
+      "sha256_cert_fingerprints": [
+        "14:6D:E9:44:C5:4F:65:91:D0:D7:96:D9:CE:F5:F6:38:D7:0E:07:B7:8B:2A:43:08:9E:C1:26:03:00:85:2E:39"
+      ]
+    }
+  }
+]

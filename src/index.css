@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@layer base {
+  html, body {
+    font-family: 'Noto Sans Devanagari', 'Outfit', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    overscroll-behavior-y: contain;
+    user-select: none;
+  }
+
+  /* Allow text selection inside editable diary inputs and textareas */
+  input, textarea, [contenteditable="true"], .selectable-text {
+    user-select: text;
+  }
+}
+
+.font-kalam {
+  font-family: 'Kalam', cursive, 'Noto Sans Devanagari', sans-serif;
+}
+
+.font-caveat {
+  font-family: 'Caveat', cursive, sans-serif;
+}
+
+.font-yatra {
+  font-family: 'Yatra One', 'Noto Sans Devanagari', cursive, sans-serif;
+}
+
+.font-dancing {
+  font-family: 'Dancing Script', cursive, sans-serif;
+}
+
+.font-serif-diary {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-sans-diary {
+  font-family: 'Outfit', 'Noto Sans Devanagari', sans-serif;
+}
+
+/* Notebook Paper Patterns */
+.paper-pattern-ruled {
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    rgba(0, 0, 0, 0.08) 31px,
+    rgba(0, 0, 0, 0.08) 32px
+  );
+  line-height: 32px;
+}
+
+.paper-pattern-ruled-dark {
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    rgba(255, 255, 255, 0.08) 31px,
+    rgba(255, 255, 255, 0.08) 32px
+  );
+  line-height: 32px;
+}
+
+.paper-pattern-grid {
+  background-image: 
+    linear-gradient(to right, rgba(0, 0, 0, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.paper-pattern-grid-dark {
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.paper-pattern-dots {
+  background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+
+.paper-pattern-dots-dark {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.15) 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+
+/* Custom Scrollbars */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(150, 150, 150, 0.3);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(150, 150, 150, 0.5);
+}
+
+/* Hide scrollbar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Print styling */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+    padding: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-page {
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+    page-break-after: always;
+  }
+}

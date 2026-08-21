@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "DiaryEntry": {
+      "title": "DiaryEntry",
+      "description": "A single page diary entry belonging to a user",
+      "type": "object",
+      "properties": {
+        "pageNum": {
+          "type": "integer",
+          "description": "Page number from 1 to 1000"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional title or highlight of the day"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Main diary text content"
+        },
+        "photos": {
+          "type": "array",
+          "description": "Photos attached to this page"
+        },
+        "entryDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Date of entry in YYYY-MM-DD"
+        },
+        "mood": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Selected mood emoji or text"
+        },
+        "weather": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Selected weather emoji or text"
+        },
+        "tags": {
+          "type": "array",
+          "description": "Array of tags"
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Bookmarked favorite status"
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Custom paper color"
+        },
+        "textColor": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Custom writing ink color"
+        },
+        "fontFamily": {
+          "type": "string",
+          "enum": ["kalam", "caveat", "yatra", "dancing", "sans", "serif"],
+          "description": "Font family for this entry"
+        },
+        "fontSize": {
+          "type": "string",
+          "enum": ["sm", "base", "lg", "xl"],
+          "description": "Font size for this entry"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Unix timestamp in milliseconds"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Unix timestamp in milliseconds"
+        }
+      },
+      "required": ["pageNum", "text", "entryDate", "userId"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User custom preferences for the digital diary",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["hi", "en"],
+          "description": "Interface language"
+        },
+        "themeId": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Active diary theme"
+        },
+        "pageBg": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Default paper color"
+        },
+        "customTextColor": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Default text ink color"
+        },
+        "textColorAuto": {
+          "type": "boolean",
+          "description": "Whether text color automatically contrasts background"
+        },
+        "fontFamily": {
+          "type": "string",
+          "enum": ["kalam", "caveat", "yatra", "dancing", "sans", "serif"],
+          "description": "Default font style"
+        },
+        "fontSize": {
+          "type": "string",
+          "enum": ["sm", "base", "lg", "xl"],
+          "description": "Default font size"
+        },
+        "lineStyle": {
+          "type": "string",
+          "enum": ["blank", "ruled", "grid", "dots"],
+          "description": "Default line pattern"
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Audio effect state"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Unix timestamp in milliseconds"
+        }
+      },
+      "required": ["userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/entries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/DiaryEntry"
+      },
+      "description": "User diary page entries stored by page document ID"
+    },
+    "/users/{userId}/settings/config": {
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
+      "description": "User global preferences and styling settings"
+    }
+  }
+}

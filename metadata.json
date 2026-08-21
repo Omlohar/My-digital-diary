@@ -1,0 +1,6 @@
+{
+  "name": "प्रीमियम डिजिटल डायरी (Digital Diary)",
+  "description": "1000-page bilingual digital diary with Firebase Firestore cloud sync, Google authentication, photo attachments, custom fonts, themes, search, calendar, backup, and lock features.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

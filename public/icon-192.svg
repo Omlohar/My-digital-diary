@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="bgGrad192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4338ca" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#312e81" />
+    </linearGradient>
+    <linearGradient id="goldGrad192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="pageGrad192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#fef3c7" />
+    </linearGradient>
+  </defs>
+
+  <!-- Frame -->
+  <rect width="192" height="192" rx="42" fill="url(#bgGrad192)" />
+  <rect x="8" y="8" width="176" height="176" rx="36" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2" />
+
+  <!-- Book -->
+  <rect x="36" y="30" width="120" height="132" rx="8" fill="#1e1b4b" />
+  <rect x="42" y="34" width="112" height="124" rx="6" fill="url(#goldGrad192)" />
+  <rect x="46" y="37" width="104" height="118" rx="5" fill="url(#pageGrad192)" />
+  
+  <path d="M 36 30 L 52 30 L 52 162 L 36 162 Z" fill="#312e81" />
+  <line x1="52" y1="30" x2="52" y2="162" stroke="url(#goldGrad192)" stroke-width="1.5" />
+
+  <!-- Ribbon -->
+  <path d="M 124 30 L 124 95 L 130 88 L 136 95 L 136 30 Z" fill="url(#goldGrad192)" />
+
+  <!-- Emblem -->
+  <circle cx="98" cy="96" r="24" fill="#4338ca" />
+  <circle cx="98" cy="96" r="21" fill="none" stroke="url(#goldGrad192)" stroke-width="1.5" />
+
+  <!-- Feather Quill -->
+  <path d="M 108 78 C 102 80 90 88 88 104 C 92 100 96 98 102 99 C 104 94 107 86 108 78 Z" fill="url(#goldGrad192)" />
+  <path d="M 88 104 L 84 116 L 92 112 Z" fill="#fef3c7" />
+</svg>

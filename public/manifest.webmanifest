@@ -1,0 +1,218 @@
+{
+  "name": "प्रीमियम डिजिटल डायरी | 1000 Pages Diary",
+  "short_name": "मेरी डायरी",
+  "description": "1000 पन्नों वाली सुरक्षित, व्यक्तिगत और सुंदर डिजिटल डायरी (Digital Diary with Cloud Sync & Voice Dictation)",
+  "start_url": "/",
+  "id": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "window-controls-overlay"
+  ],
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "hi",
+  "dir": "ltr",
+  "categories": [
+    "lifestyle",
+    "productivity",
+    "utilities",
+    "books"
+  ],
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "/manifest.json"
+    },
+    {
+      "platform": "play",
+      "id": "com.digitaldiary.app",
+      "url": "https://play.google.com/store/apps/details?id=com.digitaldiary.app"
+    }
+  ],
+  "scope_extensions": [
+    {
+      "type": "origin",
+      "origin": "https://ais-dev-mwqgibze322sd4odplujvp-934155462703.asia-southeast1.run.app"
+    },
+    {
+      "type": "origin",
+      "origin": "https://ais-pre-mwqgibze322sd4odplujvp-934155462703.asia-southeast1.run.app"
+    },
+    {
+      "type": "origin",
+      "origin": "*.run.app"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "आज का पृष्ठ (Today's Page)",
+      "short_name": "डायरी विजेट",
+      "description": "अपनी डायरी का आज का पृष्ठ और त्वरित विचार देखें",
+      "tag": "diary-today-widget",
+      "template": "diary_widget",
+      "ms_ac_template": "diary_widget.json",
+      "data": "/manifest.json",
+      "type": "application/json",
+      "screenshots": [
+        {
+          "src": "/screenshot-mobile.png",
+          "sizes": "750x1334",
+          "label": "डायरी विजेट"
+        }
+      ],
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ],
+      "auth": false,
+      "update": 86400
+    }
+  ],
+  "launch_handler": {
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
+  },
+  "note_taking": {
+    "new_note_url": "/?action=new_entry"
+  },
+  "edge_side_panel": {
+    "preferred_width": 480
+  },
+  "file_handlers": [
+    {
+      "action": "/",
+      "name": "Diary and Text Documents",
+      "accept": {
+        "text/plain": [".txt", ".diary", ".md"],
+        "application/json": [".json"]
+      },
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+diary",
+      "url": "/?entry=%s"
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "shortcuts": [
+    {
+      "name": "नया पृष्ठ लिखें (New Entry)",
+      "short_name": "नया पन्ना",
+      "description": "डायरी में नया विचार या पृष्ठ दर्ज करें",
+      "url": "/?action=new",
+      "icons": [
+        {
+          "src": "/shortcut-new.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "डायरी में खोजें (Search Diary)",
+      "short_name": "खोजें",
+      "description": "अपनी पुरानी डायरी प्रविष्टियाँ खोजें",
+      "url": "/?action=search",
+      "icons": [
+        {
+          "src": "/shortcut-search.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "कैलेंडर दृश्य (Calendar View)",
+      "short_name": "कैलेंडर",
+      "description": "तारीख के अनुसार पन्ने देखें",
+      "url": "/?action=calendar",
+      "icons": [
+        {
+          "src": "/shortcut-calendar.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshot-mobile.png",
+      "sizes": "750x1334",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "मोबाइल में डायरी का पृष्ठ व वॉइस टाइपिंग"
+    },
+    {
+      "src": "/screenshot-desktop.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "कंप्यूटर व टैबलेट पर डिजिटल डायरी का दृश्य"
+    }
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/maskable-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable any"
+    }
+  ],
+  "iarc_rating_id": "e84b072d-71b3-4d3e-86ae-31a8ce4e53b7"
+}
