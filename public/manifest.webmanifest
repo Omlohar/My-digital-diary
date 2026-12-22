@@ -36,6 +36,10 @@
   "scope_extensions": [
     {
       "type": "origin",
+      "origin": "https://my-digital-diary-iota.vercel.app"
+    },
+    {
+      "type": "origin",
       "origin": "https://ais-dev-mwqgibze322sd4odplujvp-934155462703.asia-southeast1.run.app"
     },
     {

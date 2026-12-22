@@ -100,25 +100,26 @@ export const Header: React.FC<HeaderProps> = ({
 
       <div className="relative z-10 max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
         {/* Title & Branding */}
-        <div className="text-center md:text-left flex flex-col items-center md:items-start">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="bg-amber-400/20 text-amber-300 border border-amber-400/40 text-[10px] sm:text-xs font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
-              <Sparkles className="w-3 h-3 text-amber-300" />
+        <div className="text-center md:text-left flex flex-col items-center md:items-start shrink-0">
+          <div className="flex flex-wrap md:flex-nowrap items-center justify-center md:justify-start gap-2 mb-1">
+            <span className="bg-amber-400/20 text-amber-300 border border-amber-400/40 text-[10px] sm:text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm whitespace-nowrap">
+              <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
               {t.branding}
             </span>
-            <span className="text-white/70 text-xs font-medium">• 1000 Pages</span>
+            <span className="text-white/70 text-xs font-medium whitespace-nowrap">• 1000 Pages</span>
             {currentUser && (
-              <span className="bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
-                ☁️ Firebase Synced
+              <span className="bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap">
+                <CloudCheck className="w-3 h-3 shrink-0" />
+                <span>Synced</span>
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20 shadow-inner">
+            <div className="p-2 bg-white/15 rounded-xl backdrop-blur-sm border border-white/20 shadow-inner shrink-0">
               <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight drop-shadow-sm font-sans-diary">
+            <h1 className="text-lg sm:text-2xl lg:text-[26px] font-extrabold tracking-tight drop-shadow-sm font-sans-diary whitespace-nowrap">
               {t.appTitle}
             </h1>
           </div>
@@ -128,7 +129,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Action Buttons & Navigation Icons */}
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center md:justify-end gap-1.5">
           {/* Google Sign-in / Firebase Cloud Sync Status */}
           {currentUser ? (
             <div className="flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-xl border border-white/30 text-xs shadow-sm">
@@ -158,11 +159,11 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               id="btn-header-signin"
               onClick={onSignInGoogle}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 active:scale-95 transition-all text-xs font-bold border border-white/30 text-white shadow-sm"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 active:scale-95 transition-all text-xs font-bold border border-white/30 text-white shadow-sm whitespace-nowrap"
               title="Firebase Cloud Sync"
             >
-              <Cloud className="w-4 h-4 text-emerald-300" />
-              <span>☁️ {t.googleSignIn}</span>
+              <Cloud className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>{t.googleSignIn}</span>
             </button>
           )}
 
@@ -173,11 +174,11 @@ export const Header: React.FC<HeaderProps> = ({
               playClickSound(settings.soundEnabled);
               onOpenSearch();
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 transition-all text-xs sm:text-sm font-semibold border border-white/20 backdrop-blur-sm shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 transition-all text-xs font-semibold border border-white/20 backdrop-blur-sm shadow-sm whitespace-nowrap"
             title={t.searchTitle}
           >
-            <Search className="w-4 h-4" />
-            <span>{t.searchTitle.split(' ')[0]}</span>
+            <Search className="w-4 h-4 shrink-0" />
+            <span>{t.searchBtnShort}</span>
           </button>
 
           {/* Calendar */}
@@ -187,10 +188,10 @@ export const Header: React.FC<HeaderProps> = ({
               playClickSound(settings.soundEnabled);
               onOpenCalendar();
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 transition-all text-xs sm:text-sm font-semibold border border-white/20 backdrop-blur-sm shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 transition-all text-xs font-semibold border border-white/20 backdrop-blur-sm shadow-sm whitespace-nowrap"
             title={t.calendarTitle}
           >
-            <CalendarIcon className="w-4 h-4" />
+            <CalendarIcon className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">{t.calendarTitle}</span>
           </button>
 
@@ -241,10 +242,10 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               id="btn-install-pwa"
               onClick={handleInstallPWA}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 active:scale-95 transition-all text-xs sm:text-sm font-bold text-white shadow-md animate-pulse"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 active:scale-95 transition-all text-xs font-bold text-white shadow-md whitespace-nowrap"
               title="Install App as Native APK/PWA"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4 shrink-0" />
               <span>{settings.language === 'hi' ? 'ऐप इंस्टॉल करें' : 'Install App'}</span>
             </button>
           )}
@@ -256,11 +257,11 @@ export const Header: React.FC<HeaderProps> = ({
               playClickSound(settings.soundEnabled);
               onOpenSettings();
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-800 hover:bg-slate-100 active:scale-95 transition-all text-xs sm:text-sm font-bold shadow-md"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white text-slate-800 hover:bg-slate-100 active:scale-95 transition-all text-xs font-bold shadow-md whitespace-nowrap"
             title={t.settingsTitle}
           >
-            <Palette className="w-4 h-4 text-indigo-600" />
-            <span>{t.settingsTitle.split(' ')[0]}</span>
+            <Palette className="w-4 h-4 text-indigo-600 shrink-0" />
+            <span>{t.settingsBtnShort}</span>
           </button>
         </div>
       </div>

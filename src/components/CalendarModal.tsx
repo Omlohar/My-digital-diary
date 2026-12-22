@@ -18,16 +18,19 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
   onSelectPage,
 }) => {
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
-  const [entriesMap, setEntriesMap] = useState<Record<string, DiaryEntry>>({});
+  const [entriesMap, setEntriesMap] = useState<Record<string, DiaryEntry[]>>({});
+  const [selectedDateEntries, setSelectedDateEntries] = useState<DiaryEntry[] | null>(null);
   const t = translations[language];
 
   useEffect(() => {
     if (isOpen) {
+      setSelectedDateEntries(null);
       getAllEntries().then((entries) => {
-        const map: Record<string, DiaryEntry> = {};
+        const map: Record<string, DiaryEntry[]> = {};
         entries.forEach((e) => {
           if (e.entryDate) {
-            map[e.entryDate] = e;
+            if (!map[e.entryDate]) map[e.entryDate] = [];
+            map[e.entryDate].push(e);
           }
         });
         setEntriesMap(map);
@@ -118,7 +121,9 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
             {Array.from({ length: daysInMonth }).map((_, idx) => {
               const day = idx + 1;
               const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-              const entry = entriesMap[dateStr];
+              const dayEntries = entriesMap[dateStr] || [];
+              const hasEntries = dayEntries.length > 0;
+              const hasFav = dayEntries.some((e) => e.isFavorite);
               const isToday = new Date().toISOString().split('T')[0] === dateStr;
 
               return (
@@ -126,13 +131,15 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
                   key={day}
                   type="button"
                   onClick={() => {
-                    if (entry) {
-                      onSelectPage(entry.pageNum);
+                    if (dayEntries.length === 1) {
+                      onSelectPage(dayEntries[0].pageNum);
                       onClose();
+                    } else if (dayEntries.length > 1) {
+                      setSelectedDateEntries(dayEntries);
                     }
                   }}
                   className={`h-10 rounded-xl relative flex flex-col items-center justify-center text-xs transition-all ${
-                    entry
+                    hasEntries
                       ? 'bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold hover:scale-105 shadow-xs cursor-pointer'
                       : isToday
                       ? 'border border-indigo-400 font-bold text-slate-800 dark:text-slate-200'
@@ -140,16 +147,44 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
                   }`}
                 >
                   <span>{day}</span>
-                  {entry && (
+                  {hasEntries && (
                     <div className="flex items-center gap-0.5 mt-0.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
-                      {entry.isFavorite && <Star className="w-2 h-2 text-amber-500 fill-amber-400" />}
+                      {dayEntries.length > 1 && (
+                        <span className="text-[9px] leading-none font-bold">{dayEntries.length}</span>
+                      )}
+                      {hasFav && <Star className="w-2 h-2 text-amber-500 fill-amber-400" />}
                     </div>
                   )}
                 </button>
               );
             })}
           </div>
+
+          {/* Multi-entry picker for a date with multiple pages */}
+          {selectedDateEntries && selectedDateEntries.length > 1 && (
+            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar">
+              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                {selectedDateEntries[0].entryDate} ({selectedDateEntries.length})
+              </div>
+              {selectedDateEntries.map((item) => (
+                <button
+                  key={item.pageNum}
+                  type="button"
+                  onClick={() => {
+                    onSelectPage(item.pageNum);
+                    onClose();
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 border border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between gap-2"
+                >
+                  <span className="font-bold text-indigo-600 dark:text-indigo-400 shrink-0">#{item.pageNum}</span>
+                  <span className="truncate flex-1 text-slate-700 dark:text-slate-200">
+                    {item.title || item.text?.slice(0, 40) || '—'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Footer */}

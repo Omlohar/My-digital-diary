@@ -47,7 +47,13 @@ service cloud.firestore {
         (!('photos' in data) || (data.photos is list && data.photos.size() <= 4)) &&
         (!('tags' in data) || (data.tags is list && data.tags.size() <= 20)) &&
         (!('fontFamily' in data) || (data.fontFamily in ['kalam', 'caveat', 'yatra', 'dancing', 'sans', 'serif'])) &&
-        (!('fontSize' in data) || (data.fontSize in ['sm', 'base', 'lg', 'xl']));
+        (!('fontSize' in data) || (data.fontSize in ['sm', 'base', 'lg', 'xl'])) &&
+        (!('isBold' in data) || data.isBold is bool) &&
+        (!('isItalic' in data) || data.isItalic is bool) &&
+        (!('audioNote' in data) || (data.audioNote is string && data.audioNote.size() <= 900000)) &&
+        (!('audioDuration' in data) || (data.audioDuration is int || data.audioDuration is float)) &&
+        (!('updatedAt' in data) || (data.updatedAt is int || data.updatedAt is float)) &&
+        (!('createdAt' in data) || (data.createdAt is int || data.createdAt is float));
     }
 
     // Validation for User Settings
@@ -61,7 +67,10 @@ service cloud.firestore {
         (!('fontFamily' in data) || (data.fontFamily in ['kalam', 'caveat', 'yatra', 'dancing', 'sans', 'serif'])) &&
         (!('fontSize' in data) || (data.fontSize in ['sm', 'base', 'lg', 'xl'])) &&
         (!('lineStyle' in data) || (data.lineStyle in ['blank', 'ruled', 'grid', 'dots'])) &&
-        (!('soundEnabled' in data) || data.soundEnabled is bool);
+        (!('isBold' in data) || data.isBold is bool) &&
+        (!('isItalic' in data) || data.isItalic is bool) &&
+        (!('soundEnabled' in data) || data.soundEnabled is bool) &&
+        (!('updatedAt' in data) || (data.updatedAt is int || data.updatedAt is float));
     }
 
     // User Diary Page Entries

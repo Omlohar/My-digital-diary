@@ -20,6 +20,7 @@ interface AudioRecorderNoteProps {
   audioDuration?: number;
   settings: DiarySettings;
   textColor?: string;
+  isDarkPage?: boolean;
   onSaveAudio: (audioDataUrl: string, durationSec: number) => void;
   onDeleteAudio: () => void;
 }
@@ -28,7 +29,7 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
   audioNote,
   audioDuration = 0,
   settings,
-  textColor,
+  isDarkPage = false,
   onSaveAudio,
   onDeleteAudio,
 }) => {
@@ -46,6 +47,7 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
   const timerIntervalRef = useRef<any>(null);
   const audioElementRef = useRef<HTMLAudioElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const recordingStartTimeRef = useRef<number>(0);
 
   // Clean up on unmount
   useEffect(() => {
@@ -61,12 +63,17 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
     };
   }, []);
 
-  // Sync total duration if audioNote changes
+  // Reset playback element whenever the active page's audioNote changes
   useEffect(() => {
-    if (audioDuration) {
-      setTotalDuration(audioDuration);
+    if (audioElementRef.current) {
+      audioElementRef.current.pause();
+      audioElementRef.current = null;
     }
-  }, [audioDuration]);
+    setIsPlaying(false);
+    setPlaybackProgress(0);
+    setCurrentPlayTime(0);
+    setTotalDuration(audioDuration || 0);
+  }, [audioNote, audioDuration]);
 
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -85,17 +92,22 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
 
-      // Select mimeType supported by browser
-      let options: MediaRecorderOptions = {};
+      // Select compact mimeType/bitrate so voice memos fit inside Firestore's 1 MiB limit
+      let options: MediaRecorderOptions = { audioBitsPerSecond: 24000 };
       if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-        options = { mimeType: 'audio/webm;codecs=opus' };
+        options = { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 24000 };
       } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        options = { mimeType: 'audio/mp4' };
+        options = { mimeType: 'audio/mp4', audioBitsPerSecond: 24000 };
       } else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) {
-        options = { mimeType: 'audio/ogg;codecs=opus' };
+        options = { mimeType: 'audio/ogg;codecs=opus', audioBitsPerSecond: 24000 };
       }
 
-      const recorder = new MediaRecorder(stream, options);
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, options);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (event) => {
@@ -107,12 +119,21 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
       recorder.onstop = () => {
         const mimeType = recorder.mimeType || 'audio/webm';
         const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
-        const durationSec = recordingSeconds;
+        const durationSec = Math.max(
+          1,
+          Math.round((Date.now() - recordingStartTimeRef.current) / 1000)
+        );
 
         const reader = new FileReader();
         reader.onloadend = () => {
           if (reader.result) {
-            onSaveAudio(reader.result as string, durationSec);
+            const dataUrl = reader.result as string;
+            if (dataUrl.length > 850000) {
+              setErrorMsg(settings.language === 'hi'
+                ? 'यह वॉइस नोट काफ़ी लंबा है (सिर्फ फ़ोन में सुरक्षित है)। क्लाउड सिंक के लिए छोटा नोट रिकॉर्ड करें।'
+                : 'This voice note is large (saved locally on device). Record a shorter memo for Firebase cloud sync.');
+            }
+            onSaveAudio(dataUrl, durationSec);
             setTotalDuration(durationSec);
           }
         };
@@ -125,11 +146,12 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
         }
       };
 
+      recordingStartTimeRef.current = Date.now();
       recorder.start(250); // collect in 250ms chunks
       setIsRecording(true);
 
       timerIntervalRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
+        setRecordingSeconds(Math.floor((Date.now() - recordingStartTimeRef.current) / 1000));
       }, 1000);
     } catch (err: any) {
       console.error('Audio recording error:', err);
@@ -238,17 +260,23 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
     <div id="voice-recorder-note-card" className="mb-4 select-none">
       {/* 1. Live Recording State */}
       {isRecording && (
-        <div className="flex items-center justify-between p-3.5 bg-rose-500/10 dark:bg-rose-500/20 border-2 border-rose-500/40 rounded-2xl shadow-sm backdrop-blur-sm animate-pulse">
+        <div
+          className={`flex items-center justify-between p-3.5 rounded-2xl border-2 shadow-sm animate-pulse ${
+            isDarkPage
+              ? 'bg-rose-950/60 border-rose-500/60 text-rose-100'
+              : 'bg-rose-50 border-rose-300 text-rose-900'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <div className="relative flex items-center justify-center">
               <span className="absolute w-6 h-6 rounded-full bg-rose-500/30 animate-ping" />
               <div className="w-3.5 h-3.5 rounded-full bg-rose-600 shadow-md" />
             </div>
             <div className="flex flex-col">
-              <span className="text-xs font-bold text-rose-600 dark:text-rose-400">
+              <span className={`text-xs font-bold ${isDarkPage ? 'text-rose-300' : 'text-rose-700'}`}>
                 {t.voiceRecordingLive}
               </span>
-              <span className="text-lg font-extrabold font-mono text-rose-700 dark:text-rose-300">
+              <span className={`text-lg font-extrabold font-mono ${isDarkPage ? 'text-rose-200' : 'text-rose-800'}`}>
                 {formatTime(recordingSeconds)}
               </span>
             </div>
@@ -258,10 +286,10 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
             {/* Animated Recording Waveform */}
             <div className="hidden sm:flex items-center gap-1 px-3">
               {[40, 70, 90, 60, 100, 75, 45, 85, 55, 95].map((height, i) => (
-                <div 
-                  key={i} 
-                  style={{ height: `${(height / 100) * 22}px` }} 
-                  className="w-1 bg-rose-500 rounded-full animate-pulse" 
+                <div
+                  key={i}
+                  style={{ height: `${(height / 100) * 22}px` }}
+                  className="w-1 bg-rose-500 rounded-full animate-pulse"
                 />
               ))}
             </div>
@@ -281,7 +309,13 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
 
       {/* 2. Recorded Audio Memo Player */}
       {!isRecording && audioNote && (
-        <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/80 rounded-2xl shadow-sm backdrop-blur-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div
+          className={`p-3 rounded-2xl border shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 ${
+            isDarkPage
+              ? 'bg-indigo-950/60 border-indigo-700/80 text-indigo-100'
+              : 'bg-indigo-50 border-indigo-200 text-indigo-950'
+          }`}
+        >
           {/* Left: Play/Pause Button & Time */}
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <button
@@ -295,11 +329,11 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
             </button>
 
             <div className="flex flex-col">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-900 dark:text-indigo-200">
-                <Volume2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <div className={`flex items-center gap-1.5 text-xs font-bold ${isDarkPage ? 'text-indigo-200' : 'text-indigo-900'}`}>
+                <Volume2 className={`w-3.5 h-3.5 ${isDarkPage ? 'text-indigo-300' : 'text-indigo-600'}`} />
                 <span>{t.voicePlayAudio}</span>
               </div>
-              <span className="text-[11px] font-mono text-indigo-700/80 dark:text-indigo-300/80">
+              <span className={`text-[11px] font-mono ${isDarkPage ? 'text-indigo-300' : 'text-indigo-700'}`}>
                 {formatTime(currentPlayTime)} / {formatTime(totalDuration || 0)}
               </span>
             </div>
@@ -313,7 +347,9 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
               max="100"
               value={playbackProgress || 0}
               onChange={handleSeek}
-              className="w-full h-1.5 bg-indigo-200 dark:bg-indigo-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+              className={`w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-indigo-600 ${
+                isDarkPage ? 'bg-indigo-800' : 'bg-indigo-200'
+              }`}
             />
           </div>
 
@@ -322,7 +358,11 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
             <button
               type="button"
               onClick={handleReRecord}
-              className="p-1.5 text-xs font-semibold px-2.5 rounded-lg bg-white/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 hover:text-indigo-600 border border-black/10 dark:border-white/10 transition-colors flex items-center gap-1 cursor-pointer"
+              className={`p-1.5 text-xs font-semibold px-2.5 rounded-lg border transition-colors flex items-center gap-1 cursor-pointer ${
+                isDarkPage
+                  ? 'bg-slate-800 text-slate-100 hover:bg-slate-700 border-slate-600'
+                  : 'bg-white text-slate-700 hover:bg-indigo-100 hover:text-indigo-700 border-indigo-200'
+              }`}
               title={t.reRecordAudio}
             >
               <RotateCcw className="w-3 h-3 text-indigo-500" />
@@ -332,7 +372,11 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
             <button
               type="button"
               onClick={handleDownload}
-              className="p-1.5 text-xs rounded-lg bg-white/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 hover:text-indigo-600 border border-black/10 dark:border-white/10 transition-colors cursor-pointer"
+              className={`p-1.5 text-xs rounded-lg border transition-colors cursor-pointer ${
+                isDarkPage
+                  ? 'bg-slate-800 text-slate-100 hover:bg-slate-700 border-slate-600'
+                  : 'bg-white text-slate-700 hover:bg-indigo-100 hover:text-indigo-700 border-indigo-200'
+              }`}
               title="Download Audio Note"
             >
               <Download className="w-3.5 h-3.5" />
@@ -344,7 +388,11 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
                 playClickSound(settings.soundEnabled);
                 onDeleteAudio();
               }}
-              className="p-1.5 text-xs rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900 border border-rose-200 dark:border-rose-800 transition-colors cursor-pointer"
+              className={`p-1.5 text-xs rounded-lg border transition-colors cursor-pointer ${
+                isDarkPage
+                  ? 'bg-rose-950/70 text-rose-300 hover:bg-rose-900 border-rose-700'
+                  : 'bg-rose-50 text-rose-600 hover:bg-rose-100 border-rose-200'
+              }`}
               title={t.voiceDeleteAudio}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -355,17 +403,23 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
 
       {/* 3. Record Button when no audio note exists */}
       {!isRecording && !audioNote && (
-        <div className="flex items-center justify-between gap-2 p-2 px-3 bg-indigo-50/40 dark:bg-indigo-950/20 border border-dashed border-indigo-300/60 dark:border-indigo-700/60 rounded-xl text-xs">
-          <div className="flex items-center gap-2 text-indigo-900/80 dark:text-indigo-300/80">
-            <Mic className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>{t.voiceAudioAttachPrompt}</span>
+        <div
+          className={`flex items-center justify-between gap-2.5 p-2.5 px-3.5 rounded-xl border border-dashed text-xs ${
+            isDarkPage
+              ? 'bg-indigo-950/50 border-indigo-500/50 text-indigo-100'
+              : 'bg-indigo-50 border-indigo-300 text-indigo-950'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Mic className={`w-4 h-4 shrink-0 ${isDarkPage ? 'text-indigo-300' : 'text-indigo-600'}`} />
+            <span className="font-medium truncate">{t.voiceAudioAttachPrompt}</span>
           </div>
 
           <button
             id="btn-start-voice-memo"
             type="button"
             onClick={startRecording}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-lg font-bold text-xs shadow-xs transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-lg font-bold text-xs shadow-xs transition-all cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Mic className="w-3.5 h-3.5" />
             <span>{t.voiceRecordStart}</span>
@@ -375,7 +429,13 @@ export const AudioRecorderNote: React.FC<AudioRecorderNoteProps> = ({
 
       {/* Error Message */}
       {errorMsg && (
-        <div className="mt-1.5 p-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 rounded-xl text-xs flex items-center gap-2">
+        <div
+          className={`mt-1.5 p-2.5 border rounded-xl text-xs flex items-center gap-2 ${
+            isDarkPage
+              ? 'bg-rose-950/70 border-rose-700 text-rose-200'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
+          }`}
+        >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>

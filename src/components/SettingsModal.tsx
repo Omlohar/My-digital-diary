@@ -73,13 +73,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           let count = 0;
           for (const entry of data.entries) {
             if (entry.pageNum && typeof entry.pageNum === 'number') {
-              await saveEntry(entry);
+              await saveEntry({
+                ...entry,
+                updatedAt: typeof entry.updatedAt === 'number' ? entry.updatedAt : Date.now(),
+                createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : Date.now(),
+              });
               count++;
             }
           }
           playSuccessSound(settings.soundEnabled);
           alert(t.importSuccess.replace('{count}', count.toString()));
           onReloadEntries();
+          if (currentUser && onSyncAllToCloud) {
+            await onSyncAllToCloud();
+          }
           onClose();
         } else {
           alert(t.invalidFile);

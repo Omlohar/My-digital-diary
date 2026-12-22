@@ -5,7 +5,8 @@ import {
   deleteEntry, 
   getAllEntries, 
   getSavedSettings, 
-  saveSettings 
+  saveSettings,
+  hasEntryContent
 } from './utils/db';
 import { DiaryEntry, DiarySettings } from './types';
 import { DIARY_THEMES } from './utils/themes';
@@ -34,7 +35,8 @@ import {
   fetchAllCloudEntries, 
   syncSettingsToCloud, 
   fetchCloudSettings,
-  testFirestoreConnection 
+  testFirestoreConnection,
+  checkRedirectAuthResult
 } from './firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 
@@ -94,15 +96,67 @@ export default function App() {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const saveTimeoutRef = useRef<any>(null);
+  const entryRef = useRef<DiaryEntry>(entry);
+  const currentPageRef = useRef<number>(currentPage);
+  const currentUserRef = useRef<User | null>(null);
   const t = translations[settings.language];
+  const tRef = useRef(t);
+
+  useEffect(() => {
+    entryRef.current = entry;
+  }, [entry]);
+
+  useEffect(() => {
+    currentPageRef.current = currentPage;
+  }, [currentPage]);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   const currentTheme = DIARY_THEMES.find((th) => th.id === settings.themeId) || DIARY_THEMES[0];
 
-  // Refresh counts
+  // Toast Notification
+  const showToast = useCallback((msg: string) => {
+    setNotification(msg);
+    setTimeout(() => {
+      setNotification('');
+    }, 3200);
+  }, []);
+
+  // Helper: sync one entry to cloud and report real errors (never pretend it saved!)
+  const pushEntryToCloudSafely = useCallback(async (userId: string, targetEntry: DiaryEntry): Promise<boolean> => {
+    try {
+      await syncEntryToCloud(userId, targetEntry);
+      return true;
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      if (msg.includes('DOC_TOO_LARGE')) {
+        showToast(
+          settings.language === 'hi'
+            ? `⚠️ पृष्ठ #${targetEntry.pageNum} फ़ोन में सेव है, पर फोटो/ऑडियो 1MB से बड़ा होने से क्लाउड में नहीं गया।`
+            : `⚠️ Page #${targetEntry.pageNum} saved locally, but photos/audio exceed Firebase's 1MB limit.`
+        );
+      } else {
+        showToast(
+          settings.language === 'hi'
+            ? `⚠️ पृष्ठ #${targetEntry.pageNum} फ़ोन में सेव है, क्लाउड सिंक अभी बाकी है।`
+            : `⚠️ Page #${targetEntry.pageNum} saved locally; cloud sync pending.`
+        );
+      }
+      return false;
+    }
+  }, [settings.language, showToast]);
+
+  // Refresh counts (includes pages with only photos or voice notes)
   const refreshStats = useCallback(async () => {
     try {
       const all = await getAllEntries();
-      const written = all.filter((e) => (e.text && e.text.trim().length > 0) || (e.title && e.title.trim().length > 0) || (e.photos && e.photos.length > 0));
+      const written = all.filter((e) => hasEntryContent(e));
       const favs = all.filter((e) => e.isFavorite);
       setWrittenCount(written.length);
       setFavoriteCount(favs.length);
@@ -111,21 +165,24 @@ export default function App() {
     }
   }, []);
 
-  // Load a page
+  // Load a page from merged local storage
   const loadPageData = useCallback(async (pageNum: number) => {
     try {
       const data = await getEntry(pageNum);
       if (data) {
         setEntry(data);
+        entryRef.current = data;
       } else {
-        setEntry({
+        const blank: DiaryEntry = {
           pageNum,
           text: '',
           photos: [],
           entryDate: new Date().toISOString().split('T')[0],
-          updatedAt: Date.now(),
+          updatedAt: 0,
           createdAt: Date.now(),
-        });
+        };
+        setEntry(blank);
+        entryRef.current = blank;
       }
       localStorage.setItem('diary_last_opened_page', pageNum.toString());
     } catch (err) {
@@ -133,13 +190,21 @@ export default function App() {
     }
   }, []);
 
-  // Initial load & connection test + PWA shortcuts handling
+  // Load active page whenever currentPage changes
   useEffect(() => {
-    testFirestoreConnection().catch(() => {});
     loadPageData(currentPage);
     refreshStats();
+  }, [currentPage, loadPageData, refreshStats]);
 
-    // Check PWA Shortcuts / Share Target URL params
+  // One-time startup effect: connection test, redirect check, PWA shortcuts / share target
+  useEffect(() => {
+    testFirestoreConnection().catch(() => {});
+    checkRedirectAuthResult().then((user) => {
+      if (user) {
+        showToast(`🎉 ${tRef.current.cloudSynced} (${user.displayName || user.email})`);
+      }
+    }).catch(() => {});
+
     const params = new URLSearchParams(window.location.search);
     const action = params.get('action');
     const sharedText = params.get('text');
@@ -150,7 +215,6 @@ export default function App() {
     } else if (action === 'calendar') {
       setIsCalendarOpen(true);
     } else if (action === 'new' || action === 'new_entry') {
-      // Focus textarea
       setTimeout(() => {
         textareaRef.current?.focus();
       }, 300);
@@ -158,74 +222,166 @@ export default function App() {
 
     if (sharedText || sharedTitle) {
       const appended = [sharedTitle, sharedText].filter(Boolean).join('\n\n');
-      handleUpdateEntry({
-        text: entry.text ? `${entry.text}\n\n${appended}` : appended,
-        title: entry.title || sharedTitle || ''
+      const targetPage = currentPageRef.current;
+      // Load existing page FIRST so shared text never overwrites saved content
+      getEntry(targetPage).then(async (existing) => {
+        const base: DiaryEntry = existing || {
+          pageNum: targetPage,
+          text: '',
+          photos: [],
+          entryDate: new Date().toISOString().split('T')[0],
+          updatedAt: Date.now(),
+          createdAt: Date.now(),
+        };
+        const merged: DiaryEntry = {
+          ...base,
+          text: base.text ? `${base.text}\n\n${appended}` : appended,
+          title: base.title || sharedTitle || '',
+          updatedAt: Date.now(),
+        };
+        await saveEntry(merged);
+        setEntry(merged);
+        entryRef.current = merged;
+        if (currentUserRef.current) {
+          await pushEntryToCloudSafely(currentUserRef.current.uid, merged);
+        }
+        refreshStats();
+        showToast('📥 साझा की गई सामग्री डायरी में जोड़ी गई');
       });
-      showToast('📥 साझा की गई सामग्री डायरी में जोड़ी गई');
+      // Strip query params so refreshing or turning pages never re-appends
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
-  }, [currentPage, loadPageData, refreshStats]);
+  }, [pushEntryToCloudSafely, refreshStats, showToast]);
 
-  // Auth State Listener
+  // Auth State Listener — subscribed ONCE so turning pages never re-fetches/overwrites local edits
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
-      if (user) {
-        showToast(`☁️ Firebase सिंक सक्रिय (${user.displayName || user.email})`);
-        // Sync cloud settings
-        try {
-          const cloudSettings = await fetchCloudSettings(user.uid);
-          if (cloudSettings) {
-            handleUpdateSettings(cloudSettings);
-          }
-          // Fetch cloud entries and merge
-          const cloudEntries = await fetchAllCloudEntries(user.uid);
-          if (cloudEntries.length > 0) {
-            for (const cEntry of cloudEntries) {
-              await saveEntry(cEntry);
-            }
-            loadPageData(currentPage);
-            refreshStats();
-          }
-        } catch (err) {
-          console.warn('Cloud sync error on auth change:', err);
+      currentUserRef.current = user;
+      if (!user) return;
+
+      showToast(`☁️ Firebase सिंक सक्रिय (${user.displayName || user.email})`);
+      try {
+        // 1. Load cloud settings safely without triggering a redundant write back
+        const cloudSettings = await fetchCloudSettings(user.uid);
+        if (cloudSettings) {
+          setSettings((prev) => {
+            const next = { ...prev, ...cloudSettings };
+            saveSettings(next);
+            return next;
+          });
         }
+
+        // 2. Smart two-way merge: compare timestamps so local-only or newer local docs are NEVER lost
+        const [cloudEntries, localEntries] = await Promise.all([
+          fetchAllCloudEntries(user.uid),
+          getAllEntries(),
+        ]);
+
+        const cloudMap = new Map<number, DiaryEntry>();
+        cloudEntries.forEach((ce) => {
+          if (ce && typeof ce.pageNum === 'number') {
+            cloudMap.set(ce.pageNum, ce);
+          }
+        });
+
+        const localMap = new Map<number, DiaryEntry>();
+        localEntries.forEach((le) => {
+          if (le && typeof le.pageNum === 'number') {
+            localMap.set(le.pageNum, le);
+          }
+        });
+
+        const allPageNums = new Set<number>([...cloudMap.keys(), ...localMap.keys()]);
+        let pulledCount = 0;
+        let pushedCount = 0;
+        let failedPushCount = 0;
+
+        for (const pNum of allPageNums) {
+          const cEntry = cloudMap.get(pNum);
+          const lEntry = localMap.get(pNum);
+
+          if (cEntry && !lEntry) {
+            await saveEntry(cEntry);
+            pulledCount++;
+          } else if (lEntry && !cEntry) {
+            if (hasEntryContent(lEntry)) {
+              const ok = await pushEntryToCloudSafely(user.uid, lEntry);
+              if (ok) pushedCount++;
+              else failedPushCount++;
+            }
+          } else if (cEntry && lEntry) {
+            const cHas = hasEntryContent(cEntry);
+            const lHas = hasEntryContent(lEntry);
+            const cTime = typeof cEntry.updatedAt === 'number' ? cEntry.updatedAt : 0;
+            const lTime = typeof lEntry.updatedAt === 'number' ? lEntry.updatedAt : 0;
+
+            if ((cHas && !lHas) || (cHas && cTime > lTime)) {
+              await saveEntry(cEntry);
+              pulledCount++;
+            } else if ((lHas && !cHas) || (lHas && lTime > cTime)) {
+              const ok = await pushEntryToCloudSafely(user.uid, lEntry);
+              if (ok) pushedCount++;
+              else failedPushCount++;
+            }
+          }
+        }
+
+        if (pulledCount > 0) {
+          await loadPageData(currentPageRef.current);
+        }
+        await refreshStats();
+
+        if (failedPushCount > 0) {
+          showToast(`⚠️ ${failedPushCount} पृष्ठ क्लाउड में सिंक नहीं हुए (साइज़ या नेटवर्क जांचें)`);
+        } else if (pulledCount > 0 || pushedCount > 0) {
+          showToast(`☁️ सिंक पूर्ण: ${pulledCount} लोड, ${pushedCount} अपलोड`);
+        }
+      } catch (err) {
+        console.warn('Cloud sync error on auth change:', err);
+        showToast(tRef.current.syncError);
       }
     });
 
     return () => unsubscribe();
-  }, [currentPage, loadPageData, refreshStats]);
+  }, [loadPageData, pushEntryToCloudSafely, refreshStats, showToast]);
 
   // Persist Settings
-  const handleUpdateSettings = (partial: Partial<DiarySettings>) => {
+  const handleUpdateSettings = useCallback((partial: Partial<DiarySettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...partial };
       saveSettings(next);
-      if (currentUser) {
-        syncSettingsToCloud(currentUser.uid, next).catch(console.warn);
+      if (currentUserRef.current) {
+        syncSettingsToCloud(currentUserRef.current.uid, next).catch(console.warn);
       }
       return next;
     });
-  };
+  }, []);
 
-  // Toast Notification
-  const showToast = (msg: string) => {
-    setNotification(msg);
-    setTimeout(() => {
-      setNotification('');
-    }, 2500);
-  };
+  // Debounced auto-save on entry change (uses functional updater + ref to prevent stale overwrites)
+  const handleUpdateEntry = useCallback((partial: Partial<DiaryEntry>) => {
+    const activePage = currentPageRef.current;
+    const baseEntry =
+      entryRef.current.pageNum === activePage
+        ? entryRef.current
+        : {
+            pageNum: activePage,
+            text: '',
+            photos: [],
+            entryDate: new Date().toISOString().split('T')[0],
+            updatedAt: Date.now(),
+            createdAt: Date.now(),
+          };
 
-  // Debounced auto-save on entry change
-  const handleUpdateEntry = (partial: Partial<DiaryEntry>) => {
     const updated: DiaryEntry = {
-      ...entry,
+      ...baseEntry,
       ...partial,
-      pageNum: currentPage,
+      pageNum: activePage,
       updatedAt: Date.now(),
     };
+    entryRef.current = updated;
     setEntry(updated);
-    setSaveStatus(t.saving);
+    setSaveStatus(tRef.current.saving);
 
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
@@ -233,26 +389,32 @@ export default function App() {
 
     saveTimeoutRef.current = setTimeout(async () => {
       await saveEntry(updated);
-      if (currentUser) {
-        syncEntryToCloud(currentUser.uid, updated).catch(console.warn);
+      let cloudOk = true;
+      if (currentUserRef.current) {
+        cloudOk = await pushEntryToCloudSafely(currentUserRef.current.uid, updated);
       }
-      setSaveStatus(t.saved);
+      setSaveStatus(cloudOk ? tRef.current.saved : 'फ़ोन में सहेजा (क्लाउड बाकी)');
       refreshStats();
       setTimeout(() => {
         setSaveStatus('');
-      }, 2000);
+      }, 2200);
     }, 800);
-  };
+  }, [pushEntryToCloudSafely, refreshStats]);
 
-  // Direct page change
+  // Direct page change (flushes pending debounce immediately so nothing is lost)
   const handlePageChange = async (newPage: number) => {
     if (newPage < 1 || newPage > 1000 || newPage === currentPage) return;
-    
-    // Save current immediately before switching
-    if (entry.text || entry.title || (entry.photos && entry.photos.length > 0)) {
-      await saveEntry(entry);
-      if (currentUser) {
-        syncEntryToCloud(currentUser.uid, entry).catch(console.warn);
+
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+
+    const latest = entryRef.current;
+    if (hasEntryContent(latest)) {
+      await saveEntry(latest);
+      if (currentUserRef.current) {
+        await pushEntryToCloudSafely(currentUserRef.current.uid, latest);
       }
     }
     setCurrentPage(newPage);
@@ -260,22 +422,30 @@ export default function App() {
 
   // Clear current page
   const handleClearCurrentPage = async () => {
-    await deleteEntry(currentPage);
-    if (currentUser) {
-      deleteEntryFromCloud(currentUser.uid, currentPage).catch(console.warn);
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
     }
-    setEntry({
+    await deleteEntry(currentPage);
+    if (currentUserRef.current) {
+      deleteEntryFromCloud(currentUserRef.current.uid, currentPage).catch(console.warn);
+    }
+    const cleared: DiaryEntry = {
       pageNum: currentPage,
       text: '',
       title: '',
       photos: [],
+      audioNote: undefined,
+      audioDuration: undefined,
       entryDate: new Date().toISOString().split('T')[0],
       isFavorite: false,
       mood: undefined,
       weather: undefined,
       updatedAt: Date.now(),
       createdAt: Date.now(),
-    });
+    };
+    entryRef.current = cleared;
+    setEntry(cleared);
     playSuccessSound(settings.soundEnabled);
     showToast(t.pageCleared);
     refreshStats();
@@ -292,7 +462,22 @@ export default function App() {
       }
     } catch (err: any) {
       console.error('Google Sign In failed:', err);
-      showToast(t.syncError);
+      if (err.code === 'auth/unauthorized-domain') {
+        alert(
+          `Firebase Auth Domain Authorization Required:\n\n` +
+          `इस डोमेन (${window.location.hostname}) पर लॉगिन करने के लिए, Firebase Console में जाकर:\n` +
+          `Authentication > Settings > Authorized Domains में "${window.location.hostname}" जोड़ें।`
+        );
+        showToast('⚠️ Domain Authorization Required');
+      } else if (err.code === 'auth/popup-blocked') {
+        showToast('⚠️ कृपया ब्राउज़र में पॉप-अप (Pop-up) की अनुमति दें');
+      } else if (err.code === 'auth/network-request-failed') {
+        showToast('⚠️ इंटरनेट कनेक्शन की जांच करें');
+      } else if (err.code === 'auth/cancelled-popup-request' || err.code === 'auth/popup-closed-by-user') {
+        showToast('लॉगिन रद्द किया गया');
+      } else {
+        showToast(err.message || t.syncError);
+      }
     }
   };
 
@@ -307,22 +492,34 @@ export default function App() {
     }
   };
 
-  // Sync all local entries to Cloud manually
+  // Sync all local entries to Cloud manually (per-doc error handling so 1 large doc never aborts the rest)
   const handleSyncAllToCloud = async () => {
-    if (!currentUser) {
+    const activeUser = currentUserRef.current || currentUser;
+    if (!activeUser) {
       await handleGoogleSignIn();
       return;
     }
     try {
       const all = await getAllEntries();
+      let synced = 0;
+      let failed = 0;
       for (const e of all) {
-        if (e.text || e.title || (e.photos && e.photos.length > 0)) {
-          await syncEntryToCloud(currentUser.uid, e);
+        if (hasEntryContent(e)) {
+          try {
+            await syncEntryToCloud(activeUser.uid, e);
+            synced++;
+          } catch {
+            failed++;
+          }
         }
       }
-      await syncSettingsToCloud(currentUser.uid, settings);
-      showToast(t.syncSuccess);
-      playSuccessSound(settings.soundEnabled);
+      await syncSettingsToCloud(activeUser.uid, settings);
+      if (failed > 0) {
+        showToast(`⚠️ ${synced} सिंक हुए, ${failed} पृष्ठ बड़े/त्रुटि के कारण सिर्फ फ़ोन में सुरक्षित हैं।`);
+      } else {
+        showToast(`${t.syncSuccess} (${synced})`);
+        playSuccessSound(settings.soundEnabled);
+      }
     } catch (err) {
       console.error('Manual sync failed:', err);
       showToast(t.syncError);
@@ -398,6 +595,7 @@ export default function App() {
           text: current + space + chunk,
           updatedAt: Date.now(),
         };
+        entryRef.current = updated;
         saveEntry(updated);
         return updated;
       });
@@ -488,13 +686,22 @@ export default function App() {
       // Ctrl + S: Force Save
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
-        saveEntry(entry).then(() => {
-          if (currentUser) {
-            syncEntryToCloud(currentUser.uid, entry).catch(console.warn);
+        if (saveTimeoutRef.current) {
+          clearTimeout(saveTimeoutRef.current);
+          saveTimeoutRef.current = null;
+        }
+        const latest = entryRef.current;
+        saveEntry(latest).then(async () => {
+          let cloudOk = true;
+          if (currentUserRef.current) {
+            cloudOk = await pushEntryToCloudSafely(currentUserRef.current.uid, latest);
           }
-          setSaveStatus(t.saved);
-          showToast(t.saved);
-          playSuccessSound(settings.soundEnabled);
+          setSaveStatus(cloudOk ? t.saved : 'फ़ोन में सहेजा (क्लाउड बाकी)');
+          if (cloudOk) {
+            showToast(t.saved);
+            playSuccessSound(settings.soundEnabled);
+          }
+          refreshStats();
         });
       }
 

@@ -297,9 +297,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       </div>
 
       {/* Bottom Row: Page Coloring, Text Ink Color, Line Toggling, Text Formatting, Mood, Weather */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+      <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
         {/* Left Side: Page Color & Text Ink Color & Lines Buttons + Text Formatting */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
           {/* 1. Page Color Option (पेज कलरिंग) */}
           <div className="relative">
             <button
@@ -313,7 +313,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 setShowMoodDropdown(false);
                 setShowWeatherDropdown(false);
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs active:scale-95 transition-all whitespace-nowrap"
+              className="flex items-center gap-1 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs active:scale-95 transition-all whitespace-nowrap"
               title={t.pageColorBtn}
             >
               <div 
@@ -386,7 +386,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 setShowMoodDropdown(false);
                 setShowWeatherDropdown(false);
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs active:scale-95 transition-all whitespace-nowrap"
+              className="flex items-center gap-1 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs active:scale-95 transition-all whitespace-nowrap"
               title={t.textColorBtn}
             >
               <div 
@@ -560,11 +560,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 setShowMoodDropdown(false);
                 setShowWeatherDropdown(false);
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs active:scale-95 transition-all whitespace-nowrap"
+              className="flex items-center gap-1 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs active:scale-95 transition-all whitespace-nowrap"
               title={t.fontStyleBtn}
             >
               <CaseSensitive className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{t.fontStyleBtn}</span>
+              <span className="hidden lg:inline">{t.fontStyleBtn}</span>
               <span className="text-[10px] px-1.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 rounded-md font-semibold border border-emerald-200/60 dark:border-emerald-800/60">
                 {getFontShortName(currentFont)}
               </span>
@@ -682,7 +682,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               id="btn-voice-typing"
               type="button"
               onClick={onToggleVoice}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-all whitespace-nowrap active:scale-95 ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold border transition-all whitespace-nowrap active:scale-95 ${
                 isListening
                   ? 'bg-rose-500 text-white border-rose-600 animate-pulse shadow-md ring-2 ring-rose-300 dark:ring-rose-800'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 border-slate-200 dark:border-slate-700'
@@ -695,14 +695,14 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 <Mic className="w-3.5 h-3.5 text-indigo-500" />
               )}
               <span className="hidden sm:inline">
-                {isListening ? t.voiceListening.split('...')[0] : t.voiceTyping.split(' ')[0]}
+                {isListening ? t.voiceListeningShort : t.voiceBtnShort}
               </span>
             </button>
           </div>
         </div>
 
         {/* Right Side: Mood, Weather, Clear Page */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           {/* Mood Dropdown */}
           <div className="relative">
             <button
@@ -715,7 +715,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 setShowFontDropdown(false);
                 setShowLinesDropdown(false);
               }}
-              className="flex items-center gap-1 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs"
+              className="flex items-center gap-1 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] sm:text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs whitespace-nowrap"
             >
               <span>{entry.mood ? entry.mood : '😊'}</span>
               <span className="hidden sm:inline">{entry.mood ? '' : t.moodLabel}</span>
@@ -756,7 +756,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 setShowFontDropdown(false);
                 setShowLinesDropdown(false);
               }}
-              className="flex items-center gap-1 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs"
+              className="flex items-center gap-1 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] sm:text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 shadow-xs whitespace-nowrap"
             >
               <span>{entry.weather ? entry.weather : '☀️'}</span>
               <span className="hidden sm:inline">{entry.weather ? '' : t.weatherLabel}</span>
@@ -794,7 +794,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 playClickSound(settings.soundEnabled);
                 onOpenWhatsAppModal();
               }}
-              className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-2xs shrink-0"
+              className="flex items-center gap-1 px-2 py-1 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900 rounded-lg text-[11px] sm:text-xs font-bold transition-all active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
               title={t.shareWhatsApp}
             >
               <MessageSquare className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />

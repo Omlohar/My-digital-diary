@@ -40,6 +40,39 @@ export async function getDB(): Promise<IDBDatabase> {
   });
 }
 
+// Helper: check whether an entry has any meaningful user content
+export function hasEntryContent(entry?: DiaryEntry | null): boolean {
+  if (!entry) return false;
+  return Boolean(
+    (entry.text && entry.text.trim().length > 0) ||
+    (entry.title && entry.title.trim().length > 0) ||
+    (entry.photos && entry.photos.length > 0) ||
+    Boolean(entry.audioNote)
+  );
+}
+
+// Helper: pick the freshest/richest version of two copies of the same page
+function pickBetterEntry(a: DiaryEntry | null, b: DiaryEntry | null): DiaryEntry | null {
+  if (!a) return b;
+  if (!b) return a;
+
+  const aHas = hasEntryContent(a);
+  const bHas = hasEntryContent(b);
+  if (aHas && !bHas) return a;
+  if (bHas && !aHas) return b;
+
+  const aTime = typeof a.updatedAt === 'number' ? a.updatedAt : 0;
+  const bTime = typeof b.updatedAt === 'number' ? b.updatedAt : 0;
+
+  if (bTime > aTime) return b;
+  if (aTime > bTime) return a;
+
+  // Same timestamp: prefer the copy that retains media (photos/audioNote)
+  const aMedia = (a.photos?.length || 0) + (a.audioNote ? 1 : 0);
+  const bMedia = (b.photos?.length || 0) + (b.audioNote ? 1 : 0);
+  return bMedia > aMedia ? b : a;
+}
+
 // Fallback to localStorage if IndexedDB is blocked or disabled
 const LOCAL_STORAGE_PREFIX = 'diary_page_';
 
@@ -56,7 +89,17 @@ function saveLocalStorageEntry(entry: DiaryEntry): void {
   try {
     localStorage.setItem(LOCAL_STORAGE_PREFIX + entry.pageNum, JSON.stringify(entry));
   } catch (e) {
-    console.error('LocalStorage write failed:', e);
+    // If storage quota is full (e.g., due to large photos/audio), still mirror text safely
+    try {
+      const liteEntry: DiaryEntry = {
+        ...entry,
+        photos: [],
+        audioNote: undefined,
+      };
+      localStorage.setItem(LOCAL_STORAGE_PREFIX + entry.pageNum, JSON.stringify(liteEntry));
+    } catch {
+      console.warn('LocalStorage write failed:', e);
+    }
   }
 }
 
@@ -75,7 +118,10 @@ function getAllLocalStorageEntries(): DiaryEntry[] {
         const raw = localStorage.getItem(key);
         if (raw) {
           try {
-            entries.push(JSON.parse(raw));
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.pageNum === 'number') {
+              entries.push(parsed);
+            }
           } catch {}
         }
       }
@@ -84,8 +130,77 @@ function getAllLocalStorageEntries(): DiaryEntry[] {
   return entries.sort((a, b) => a.pageNum - b.pageNum);
 }
 
-// Get single page entry
+// Read-only scan of any legacy v1 IndexedDB database names (if present)
+async function getLegacyIDBEntries(): Promise<DiaryEntry[]> {
+  try {
+    if (typeof indexedDB === 'undefined' || !('databases' in indexedDB)) {
+      return [];
+    }
+    const dbs = await indexedDB.databases();
+    const legacyDbs = dbs.filter(
+      (info) => info.name && info.name !== DB_NAME && /diary/i.test(info.name)
+    );
+    const recovered: DiaryEntry[] = [];
+
+    for (const info of legacyDbs) {
+      if (!info.name) continue;
+      await new Promise<void>((resolve) => {
+        try {
+          const req = indexedDB.open(info.name!);
+          req.onerror = () => resolve();
+          req.onsuccess = () => {
+            const legacyDb = req.result;
+            const storeNames = Array.from(legacyDb.objectStoreNames);
+            if (storeNames.length === 0) {
+              legacyDb.close();
+              resolve();
+              return;
+            }
+            let pending = storeNames.length;
+            storeNames.forEach((sName) => {
+              try {
+                const tx = legacyDb.transaction([sName], 'readonly');
+                const getAllReq = tx.objectStore(sName).getAll();
+                getAllReq.onsuccess = () => {
+                  const items = getAllReq.result || [];
+                  items.forEach((item: any) => {
+                    if (item && typeof item.pageNum === 'number' && hasEntryContent(item)) {
+                      recovered.push(item as DiaryEntry);
+                    }
+                  });
+                  if (--pending === 0) {
+                    legacyDb.close();
+                    resolve();
+                  }
+                };
+                getAllReq.onerror = () => {
+                  if (--pending === 0) {
+                    legacyDb.close();
+                    resolve();
+                  }
+                };
+              } catch {
+                if (--pending === 0) {
+                  legacyDb.close();
+                  resolve();
+                }
+              }
+            });
+          };
+        } catch {
+          resolve();
+        }
+      });
+    }
+    return recovered;
+  } catch {
+    return [];
+  }
+}
+
+// Get single page entry (merges IndexedDB & localStorage so newer/richer copy wins)
 export async function getEntry(pageNum: number): Promise<DiaryEntry | null> {
+  const lsEntry = getLocalStorageEntry(pageNum);
   try {
     const db = await getDB();
     return new Promise((resolve) => {
@@ -93,14 +208,15 @@ export async function getEntry(pageNum: number): Promise<DiaryEntry | null> {
       const store = transaction.objectStore(STORE_NAME);
       const request = store.get(pageNum);
       request.onsuccess = () => {
-        resolve(request.result || getLocalStorageEntry(pageNum) || null);
+        const idbEntry: DiaryEntry | null = request.result || null;
+        resolve(pickBetterEntry(idbEntry, lsEntry));
       };
       request.onerror = () => {
-        resolve(getLocalStorageEntry(pageNum));
+        resolve(lsEntry);
       };
     });
   } catch {
-    return getLocalStorageEntry(pageNum);
+    return lsEntry;
   }
 }
 
@@ -136,35 +252,51 @@ export async function deleteEntry(pageNum: number): Promise<void> {
   } catch {}
 }
 
-// Get all entries
+// Get all entries (merges IndexedDB, localStorage, and any legacy Diary DB)
 export async function getAllEntries(): Promise<DiaryEntry[]> {
+  const mergedMap = new Map<number, DiaryEntry>();
+
+  const addToMap = (entry: DiaryEntry) => {
+    if (!entry || typeof entry.pageNum !== 'number') return;
+    const existing = mergedMap.get(entry.pageNum) || null;
+    const winner = pickBetterEntry(existing, entry);
+    if (winner) {
+      mergedMap.set(entry.pageNum, winner);
+    }
+  };
+
+  getAllLocalStorageEntries().forEach(addToMap);
+
   try {
     const db = await getDB();
-    return new Promise((resolve) => {
+    const idbList: DiaryEntry[] = await new Promise((resolve) => {
       const transaction = db.transaction([STORE_NAME], 'readonly');
       const store = transaction.objectStore(STORE_NAME);
       const request = store.getAll();
-      request.onsuccess = () => {
-        const list = request.result || [];
-        if (list.length === 0) {
-          resolve(getAllLocalStorageEntries());
-        } else {
-          resolve(list.sort((a, b) => a.pageNum - b.pageNum));
-        }
-      };
-      request.onerror = () => {
-        resolve(getAllLocalStorageEntries());
-      };
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => resolve([]);
     });
-  } catch {
-    return getAllLocalStorageEntries();
+    idbList.forEach(addToMap);
+  } catch {}
+
+  // Only scan legacy DBs if current merged store is empty (avoid overhead once populated)
+  if (mergedMap.size === 0) {
+    const legacy = await getLegacyIDBEntries();
+    for (const item of legacy) {
+      addToMap(item);
+      await saveEntry(item);
+    }
   }
+
+  return Array.from(mergedMap.values()).sort((a, b) => a.pageNum - b.pageNum);
 }
 
-// Search across all entries
+// Search across all entries (includes pages with only photos or voice notes)
 export async function searchEntries(query: string): Promise<DiaryEntry[]> {
   const all = await getAllEntries();
-  if (!query.trim()) return all.filter(e => (e.text && e.text.trim().length > 0) || (e.title && e.title.trim().length > 0));
+  if (!query.trim()) {
+    return all.filter((e) => hasEntryContent(e));
+  }
   
   const q = query.toLowerCase();
   return all.filter(entry => {
@@ -185,7 +317,7 @@ export async function exportDiaryJSON(): Promise<void> {
     app: 'Premium Digital Diary (प्रीमियम डिजिटल डायरी)',
     version: '3.0',
     exportDate: new Date().toISOString(),
-    totalWrittenPages: entries.length,
+    totalWrittenPages: entries.filter((e) => hasEntryContent(e)).length,
     entries: entries,
   };
 
@@ -203,7 +335,7 @@ export async function exportDiaryJSON(): Promise<void> {
 // Export all pages as readable Text/Markdown file
 export async function exportDiaryMarkdown(): Promise<void> {
   const entries = await getAllEntries();
-  const filtered = entries.filter(e => (e.text && e.text.trim().length > 0) || (e.title && e.title.trim().length > 0));
+  const filtered = entries.filter((e) => hasEntryContent(e));
   
   let md = `# प्रीमियम डिजिटल डायरी | Digital Diary\nExported on: ${new Date().toLocaleString()}\nTotal Pages: ${filtered.length}\n\n---\n\n`;
 
@@ -211,7 +343,9 @@ export async function exportDiaryMarkdown(): Promise<void> {
     md += `## पृष्ठ ${e.pageNum} (Page ${e.pageNum}) - ${e.entryDate || 'No date'}\n`;
     if (e.title) md += `### ${e.title}\n`;
     if (e.mood || e.weather) md += `**Mood:** ${e.mood || '-'} | **Weather:** ${e.weather || '-'}\n\n`;
-    md += `${e.text}\n\n`;
+    if (e.text) md += `${e.text}\n\n`;
+    if (e.photos && e.photos.length > 0) md += `*(Attached Photos: ${e.photos.length})*\n\n`;
+    if (e.audioNote) md += `*(Attached Voice Note: ${e.audioDuration || 0}s)*\n\n`;
     md += `---\n\n`;
   });
 
@@ -235,7 +369,10 @@ export async function printCurrentDiary(): Promise<void> {
 export function getSavedSettings(): any {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    return raw ? JSON.parse(raw) : null;
+    if (raw) return JSON.parse(raw);
+    // Check legacy v1 key just in case
+    const legacyRaw = localStorage.getItem('digital_diary_settings');
+    return legacyRaw ? JSON.parse(legacyRaw) : null;
   } catch {
     return null;
   }

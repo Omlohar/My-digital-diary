@@ -66,6 +66,23 @@
           "enum": ["sm", "base", "lg", "xl"],
           "description": "Font size for this entry"
         },
+        "isBold": {
+          "type": "boolean",
+          "description": "Bold text formatting toggle"
+        },
+        "isItalic": {
+          "type": "boolean",
+          "description": "Italic text formatting toggle"
+        },
+        "audioNote": {
+          "type": "string",
+          "maxLength": 900000,
+          "description": "Base64 encoded audio voice note (bounded for Firestore 1 MiB limit)"
+        },
+        "audioDuration": {
+          "type": "number",
+          "description": "Audio recording duration in seconds"
+        },
         "userId": {
           "type": "string",
           "description": "Owner user ID"
@@ -128,6 +145,14 @@
           "type": "string",
           "enum": ["blank", "ruled", "grid", "dots"],
           "description": "Default line pattern"
+        },
+        "isBold": {
+          "type": "boolean",
+          "description": "Default bold text state"
+        },
+        "isItalic": {
+          "type": "boolean",
+          "description": "Default italic text state"
         },
         "soundEnabled": {
           "type": "boolean",
